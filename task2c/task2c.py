@@ -19,11 +19,14 @@
 *****************************************************************************************
 '''
 
-# Team ID:          < Team-ID >
-# Author List:      < Names of the team members who worked on this file, comma separated >
+# Team ID:          4328
+# Author List:      Nabi
 # Filename:         task2c.py
-# Functions:        parking_manoeuvre
-# Global variables: < List any global variables you add, "None" if you add none >
+# Functions:        parking_manoeuvre, reset_state, travel_per_frame,
+#                   turn_radius, turn_out_offset,
+#                   plan_cross_heading, final_steering, filter_lateral
+# Global variables: STATE (memory between frames), plus the tuning and
+#                   calibration constants at the top of the implementation block
 
 
 ####################### IMPORT MODULES #######################
@@ -68,6 +71,135 @@ BAY_WIDTH          = 0.22    # m - the vehicle is 0.18 m across
 ############### ADD YOUR IMPLEMENTATION HERE #################
 ##############################################################
 
+# =========================================================================
+#  The manoeuvre is a planned S-curve in three phases:
+#
+#   1. CROSS  - turn in and hold a crossing heading, chosen at the start as
+#               the gentlest angle that gets across in the road available;
+#   2. OUT    - turn back straight at a fixed steering angle, started when
+#               the offset left equals what that turn-out will cover;
+#   3. FINAL  - line up on the centre line, straighten, creep in, stop in the
+#               middle of the bay.
+#
+#  Why planned rather than pure feedback: the provided pose estimator is
+#  accurate while the vehicle drives steadily and once it is close to the
+#  marker, but during and just after hard steering its heading runs a few
+#  degrees ahead of the truth, and the lateral offset - rebuilt from that
+#  heading - is then out by tens of millimetres. Steering on those readings
+#  straightens the vehicle early and makes it weave. So each turn is sized
+#  from the vehicle's measured turning radius and flown without waiting on
+#  the lateral reading, which is only acted on where it can be trusted.
+# =========================================================================
+
+# ---- vehicle and camera ----
+STEER_SLIP       = 0.86             # measured: turns 86% as tightly as tan(d)/L says
+FRONT_AXLE_AHEAD = 0.06             # m, front axle ahead of the vehicle centre
+
+# ---- phase 1: cross over ----
+MIN_HEADING      = np.deg2rad(20.0)
+# Steepest crossing heading; bay 1 needs about this much to get across.
+MAX_HEADING      = np.deg2rad(42.0)
+# The marker must stay readable: as the vehicle closes in at a steep heading
+# the marker moves off-centre, and seen that obliquely the ArUco detector
+# stops finding it at ~39 deg in Task_2C.ttt - well inside the 95 deg view.
+# Past BEARING_SAFE the crossing heading is eased off, BEARING_GUARD_GAIN
+# degrees per degree of excess.
+BEARING_SAFE     = np.deg2rad(32.0)
+BEARING_GUARD_GAIN = 2.0
+TURN_IN_STEERING = np.deg2rad(35.0)
+HEADING_GAIN     = 1.6              # steering per radian of heading error
+# The estimator predicts heading from the steering commanded, so the steering
+# must not jump: a wheel still swinging towards a new angle turns the vehicle
+# less than predicted. Limit how far the steering moves per frame.
+STEER_RATE       = np.deg2rad(5.0)
+# In the final phase the vehicle is close to the marker and the estimate is
+# sharp, so the steering may move faster - enough to catch an overshoot left
+# by the turn-out straight away.
+FINAL_STEER_RATE = np.deg2rad(10.0)
+TURN_OUT_DONE_AT = 0.40             # m of `forward`: aim to be across by here
+
+# ---- phase 2: turn out ----
+TURN_OUT_STEERING = np.deg2rad(30.0)
+# While the steering winds on (and later off) at STEER_RATE the vehicle keeps
+# moving: allow for that ramp, in metres of travel, when planning the route.
+RAMP_TRAVEL      = 0.016
+OUT_ENDS_AT      = np.deg2rad(4.0)  # heading at which the unwinding finishes the job
+# Sideways travel of the front axle over a turn-out, measured in Task_2C.ttt
+# over fifteen runs into both bays: about -8 mm from ~23 deg and -9 mm from
+# ~37 deg (negative = it ends up slightly short of where it started).
+OUT_SHIFT_AT_ZERO = -0.0064         # m
+OUT_SHIFT_PER_RAD = -0.0041         # m per radian of heading
+
+# ---- phase 3: final approach ----
+MAX_STEERING     = np.deg2rad(40.0)
+NEAR_LINE_SLOPE  = 0.08             # m of offset per radian of heading
+CLOSE_GAIN       = 2.5              # heading gain once close in, where the
+CLOSE_FROM       = 0.30             # m of `forward` - estimate is sharp
+FINAL_CURVATURE  = 3.5              # 1/m: with offset e left, hold at most
+                                    # acos(1 - k e) ~ sqrt(2 k e) of heading
+# In the last few centimetres the vehicle can hardly move sideways any more,
+# and a degree of leftover heading costs more width at the lines than a
+# millimetre of offset. So the heading allowed tapers to zero by TAPER_TO:
+# from there on, the only job is to be straight.
+TAPER_FROM       = 0.45             # m of `forward`
+TAPER_TO         = 0.27             # m of `forward`
+CENTRE_SHIFT_MAX = 0.008            # m, cap on aiming the centre (final_steering)
+
+# ---- speeds ----
+# Deliberately gentle. The estimator integrates heading over the distance
+# moved per frame and trusts at most 1 cm of it, and far from the marker its
+# range only updates in ~3 cm jumps. At 0.8 rad/s the vehicle covers 18 mm/s:
+# under 1 cm per frame even on a slow machine (~0.45 s per frame), and a park
+# still takes well under the 120 s limit.
+CRUISE_SPEED     = 0.8              # rad/s
+CREEP_SPEED      = 0.5              # rad/s for the last stretch into the bay
+CREEP_FROM       = BAY_MOUTH_FORWARD + 0.02   # m
+STOP_LEAD        = 0.002            # m, the vehicle rolls about this far once cut
+STILL_FRAMES     = 4                # frames held at zero speed before "parked"
+
+# ---- calibration of the provided pose ----
+# `forward` comes from a range the estimator smooths (each frame moves it
+# 40% of the way to the new reading), so while driving it lags by about 1.5
+# frames' travel; and a stop command only takes effect a frame later. How far
+# a frame is depends on the machine's loop speed, so the travel per frame is
+# measured as the vehicle goes, and the stop is called that much early.
+# Standing still, `forward` reads ~1 mm long and `lateral` 3-4 mm to the
+# right (measured in Task_2C.ttt for both bays); those are taken off as is.
+FORWARD_BIAS     = 0.001            # m
+LATERAL_BIAS     = -0.0035          # m
+SMOOTHING_LAG    = 1.5              # frames of travel `forward` trails by
+COMMAND_DELAY    = 1.0              # frames before a stop takes effect
+
+# ---- lateral filter ----
+# Predicted from the last value and the motion since, then nudged towards
+# each reading: weakly far out, firmly close in where the reading is good,
+# and not at all during the turn-out, when the reading is at its worst.
+LATERAL_TRUST_FAR  = 0.25
+LATERAL_TRUST_NEAR = 0.6
+
+# ---- marker lost ----
+# One missing frame is normal; if it lasts, creep while turning gently back
+# towards the side the marker was last seen on.
+LOST_HOLD        = 2                # frames to carry on with the last command
+SEARCH_STEERING  = np.deg2rad(20.0)
+SEARCH_SPEED     = 0.4              # rad/s
+
+# ---- state kept between frames ----
+STATE = {}
+
+
+def reset_state():
+    '''Start a run from scratch: nothing seen, wheels straight, standing still.'''
+    STATE.clear()
+    STATE.update({"phase": "plan", "side": 0.0, "cross_heading": MAX_HEADING,
+                  "steering": 0.0, "speed": 0.0, "lost": 0, "stopping": 0,
+                  "last_bearing": 0.0, "lateral": None, "forward": None,
+                  "heading": 0.0, "raw_forward": None, "step": None})
+
+
+reset_state()
+
+
 def parking_manoeuvre(pose):
     '''
     Purpose:
@@ -76,66 +208,169 @@ def parking_manoeuvre(pose):
     vehicle ends up inside the target bay - on its centre line, parallel to
     it, stopped in the middle.
 
-    This is the whole of Task 2C. Finding the marker in the camera image and
-    working out where the vehicle is relative to the bay is done for you
-    below; you are handed the answer as `pose` and decide what to do with it.
+    A planned S-curve (see the notes above): cross over at a heading chosen
+    from the geometry, turn out at a fixed steering angle at the moment the
+    offset left matches that turn-out, then line up, straighten, creep in and
+    stop in the middle. `parked` is reported once the vehicle has been held
+    still there for a few frames.
 
     Input Arguments:
     ---
     `pose` :    [ dict or None ]
-        None on a frame where the target bay's marker was not seen.
-        Otherwise where the vehicle is, relative to the target bay:
-
-          'lateral'  [float] metres. Sideways offset of the front axle from
-                             the bay's centre line. POSITIVE = the vehicle
-                             is to the LEFT of the line. 0 = on it.
-          'heading'  [float] radians. Direction the vehicle points, relative
-                             to the bay's long axis. 0 = parallel to the bay.
-                             POSITIVE = turned to the LEFT.
-          'forward'  [float] metres. Distance along the road from the
-                             vehicle's centre to the marker line. It shrinks
-                             as you approach: BAY_MOUTH_FORWARD at the mouth,
-                             BAY_MIDDLE_FORWARD in the middle of the bay.
-          'bearing'  [float] radians. Where the marker appears in the camera
-                             view. 0 = straight ahead, POSITIVE = to the LEFT.
+        None on a frame where the target bay's marker was not seen, else
+        'lateral' (m, + = vehicle left of the centre line), 'heading' (rad,
+        + = turned left), 'forward' (m to the marker line) and 'bearing'
+        (rad, + = marker to the left).
 
     Returns:
     ---
-    `steering` :    [ float ]
-        Steering angle in RADIANS, POSITIVE TO THE LEFT. It is split into
-        the two front-wheel angles and clamped to the vehicle's 45 degree
-        limit for you.
-
-    `speed` :       [ float ]
-        Target velocity for both drive motors, in rad/s. Positive drives
-        forwards. 0.0 holds the vehicle still.
-
-    `parked` :      [ bool ]
-        True once the vehicle is parked. Returning True stops the vehicle
-        and ends the run, so return it only when you are done.
+    `steering` :    [ float ]   radians, positive to the left
+    `speed` :       [ float ]   rad/s, positive forwards
+    `parked` :      [ bool ]    True once the vehicle is stopped in the bay
 
     Example call:
     ---
     steering, speed, parked = parking_manoeuvre(pose)
-
-    REMEMBER:
-    ---
-    Steering straight AT the marker is not parking. The bays are to the
-    right of the road, so pointing at the marker brings the vehicle in on a
-    diagonal, and a car that arrives crooked does not fit a bay with ~20 mm
-    to spare each side. Both 'lateral' and 'heading' have to reach zero.
-
-    The camera is 95 degrees wide. Turn much more than ~40 degrees across the
-    road and the marker slides out of view - `pose` becomes None, and there
-    is nothing left to steer by.
-
-    A single None frame is normal. Decide what to do on one; doing nothing
-    sensible is how a vehicle drives off.
     '''
 
-    # ADD YOUR CODE HERE
+    st = STATE
 
-    return 0.0, 0.0, False
+    if pose is None:
+        st["lost"] += 1
+        st["lateral"] = None                # re-seed the filter on return
+        st["raw_forward"] = None
+        if st["stopping"]:
+            return 0.0, 0.0, False
+        if st["lost"] > LOST_HOLD:
+            st["steering"] = float(np.copysign(SEARCH_STEERING, st["last_bearing"]))
+            st["speed"] = SEARCH_SPEED
+        return st["steering"], st["speed"], False
+
+    st["lost"] = 0
+    st["last_bearing"] = pose["bearing"]
+    heading = pose["heading"]
+    step = travel_per_frame(pose["forward"])
+    forward = pose["forward"] - FORWARD_BIAS - SMOOTHING_LAG * step
+    lateral = filter_lateral(pose, trust=0.0 if st["phase"] == "out" else None) - LATERAL_BIAS
+
+    # In the middle of the bay: stop, hold still for a few frames, then report.
+    if st["stopping"] or forward - COMMAND_DELAY * step <= BAY_MIDDLE_FORWARD + STOP_LEAD:
+        st["stopping"] += 1
+        st["steering"], st["speed"] = 0.0, 0.0
+        return 0.0, 0.0, st["stopping"] > STILL_FRAMES
+
+    if st["phase"] == "plan":
+        st["side"] = 1.0 if lateral > 0 else -1.0      # + : the bay is to the right
+        st["cross_heading"] = plan_cross_heading(abs(lateral), forward)
+        st["phase"] = "cross"
+
+    side = st["side"]
+    if st["phase"] == "cross":
+        # Hold the crossing heading; turn out once the offset left is what
+        # a turn-out from the present heading will cover (or if overshot).
+        excess = max(0.0, abs(pose["bearing"]) - BEARING_SAFE)
+        hold = st["cross_heading"] - BEARING_GUARD_GAIN * excess
+        target = HEADING_GAIN * (-side * hold - heading)
+        target = float(np.clip(target, -TURN_IN_STEERING, TURN_IN_STEERING))
+        if side * lateral <= turn_out_offset(abs(heading)):
+            st["phase"] = "out"
+    if st["phase"] == "out":
+        target = side * TURN_OUT_STEERING
+        if -side * heading <= OUT_ENDS_AT:
+            st["phase"] = "final"
+    if st["phase"] == "final":
+        target = final_steering(lateral, heading, forward)
+
+    rate = FINAL_STEER_RATE if st["phase"] == "final" else STEER_RATE
+    st["steering"] = float(np.clip(target, st["steering"] - rate, st["steering"] + rate))
+    st["speed"] = CREEP_SPEED if forward < CREEP_FROM else CRUISE_SPEED
+    return st["steering"], st["speed"], False
+
+
+def travel_per_frame(forward):
+    '''How far the vehicle moves along the bay per frame, smoothed, m.'''
+    st = STATE
+    last, st["raw_forward"] = st["raw_forward"], forward
+    if last is not None and st["speed"] > 0.0:
+        moved = float(np.clip(last - forward, 0.0, 0.015))
+        st["step"] = moved if st["step"] is None else 0.7 * st["step"] + 0.3 * moved
+    return st["step"] or 0.0
+
+
+def turn_radius(steering):
+    '''Radius the vehicle actually turns on at a steady steering angle, m.'''
+    return WHEELBASE / (np.tan(steering) * STEER_SLIP)
+
+
+def turn_out_offset(heading):
+    '''How far the FRONT AXLE moves sideways turning out from `heading`, m.
+
+    Only the rear axle moves along the heading - it runs round an arc and
+    crosses by radius * (1 - cos h) - while the front axle, which `lateral`
+    measures, sits a wheelbase ahead and swings back by WHEELBASE * sin h as
+    the vehicle straightens. The two nearly cancel, so the front axle hardly
+    moves sideways at all during a turn-out. The small remainder, measured
+    over runs into both bays (23 to 37 deg), fits a straight line.
+    '''
+    return OUT_SHIFT_AT_ZERO + OUT_SHIFT_PER_RAD * heading
+
+
+def plan_cross_heading(offset, forward):
+    '''Gentlest crossing heading that gets across `offset` in the road left.
+
+    Road needed = turn in + straight crossing + turn out (each turn also
+    allowing for the steering ramp); it must fit before TURN_OUT_DONE_AT.
+    Too far to fit even at MAX_HEADING: cross at MAX_HEADING regardless -
+    the final approach mops up what is left.
+    '''
+    r_in = turn_radius(TURN_IN_STEERING)
+    r_out = turn_radius(TURN_OUT_STEERING)
+    available = forward - TURN_OUT_DONE_AT
+    for deg in np.arange(np.rad2deg(MIN_HEADING), np.rad2deg(MAX_HEADING) + 0.5, 1.0):
+        h = np.deg2rad(deg)
+        side_in = r_in * (1.0 - np.cos(h))
+        side_out = r_out * (1.0 - np.cos(h))
+        crossing = max(offset - side_in - side_out, 0.0) / np.tan(h)
+        needed = (r_in + r_out) * np.sin(h) + crossing + 2.0 * RAMP_TRAVEL
+        if needed <= available:
+            return float(h)
+    return float(MAX_HEADING)
+
+
+def final_steering(lateral, heading, forward):
+    '''Line up on the centre line, then straighten for the stop.'''
+    # `lateral` is the front axle's offset, but the park is judged by the
+    # body: a front axle on the line with the nose still turned leaves the
+    # centre FRONT_AXLE_AHEAD * sin(heading) off it. Aim the centre (capped).
+    lateral -= float(np.clip(FRONT_AXLE_AHEAD * np.sin(heading), -CENTRE_SHIFT_MAX, CENTRE_SHIFT_MAX))
+    offset = abs(lateral)
+    taper = float(np.clip((forward - TAPER_TO) / (TAPER_FROM - TAPER_TO), 0.0, 1.0))
+    allowed = MAX_HEADING * taper
+    turn_out = np.sqrt(2.0 * FINAL_CURVATURE * offset)
+    desired = -float(np.copysign(min(allowed, turn_out, offset / NEAR_LINE_SLOPE), lateral))
+    gain = CLOSE_GAIN if forward < CLOSE_FROM else HEADING_GAIN
+    return float(np.clip(gain * (desired - heading), -MAX_STEERING, MAX_STEERING))
+
+
+def filter_lateral(pose, trust=None):
+    '''Lateral offset, smoothed against what the vehicle's motion allows.'''
+    st = STATE
+    reading, forward = pose["lateral"], pose["forward"]
+    if st["lateral"] is None:
+        st["lateral"], st["forward"], st["heading"] = reading, forward, pose["heading"]
+        return reading
+    # The rear axle moves along the heading: d forward shifts it sideways by
+    # d * tan(h) (both positive to the left). The front axle, which `lateral`
+    # measures, is a wheelbase ahead and swings by WHEELBASE * d(sin h).
+    heading = pose["heading"]
+    advanced = st["forward"] - forward
+    swing = WHEELBASE * (np.sin(heading) - np.sin(st["heading"]))
+    predicted = st["lateral"] + advanced * np.tan(heading) + swing
+    if trust is None:
+        trust = LATERAL_TRUST_NEAR if forward < BAY_MOUTH_FORWARD + 0.1 else LATERAL_TRUST_FAR
+    st["lateral"] = predicted + trust * (reading - predicted)
+    st["forward"], st["heading"] = forward, heading
+    return st["lateral"]
 
 
 ##############################################################
