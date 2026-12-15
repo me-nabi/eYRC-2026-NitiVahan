@@ -1,0 +1,16 @@
+# Python packages used by the solutions in this repository.
+#
+# The environment e-Yantra grades against is the NV_<Team-ID> conda
+# environment set up in Task 0; this file documents what the code imports,
+# for anyone rebuilding an environment by hand:
+#
+#   conda activate NV_4328
+#   pip install -r requirements.txt
+#
+# Everything else imported (sys, time, os, argparse, ...) is standard library.
+
+numpy
+# 4.7 or newer: Task 2C and Task 3 parking use cv2.aruco.ArucoDetector.
+opencv-python>=4.7
+# ZMQ Remote API client for CoppeliaSim (Tasks 1B, 2A, 2C, 3).
+coppeliasim-zmqremoteapi-client
