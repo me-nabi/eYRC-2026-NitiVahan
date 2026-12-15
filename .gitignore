@@ -1,0 +1,28 @@
+# ---------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# ---------------------------------------------------------------
+# Editors and OS
+# ---------------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ---------------------------------------------------------------
+# Practice-only copies - must never be committed or zipped
+# ---------------------------------------------------------------
+# Task 3 needs the Task 2B reference crops next to task3.py while practising,
+# but e-Yantra forbids them in the submission. The originals stay tracked in
+# task2b/reference_images/.
+task3/reference_images/
+
+# ---------------------------------------------------------------
+# Submission artefacts (built locally, uploaded to the portal)
+# ---------------------------------------------------------------
+*.zip
