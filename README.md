@@ -1,4 +1,4 @@
-# Niti Vahan — eYRC 2026-27 · Team 4328
+# Niti Vahan — eYRC 2026-27 ·
 
 Solutions for the **Niti Vahan** theme of the e-Yantra Robotics Competition
 2026-27. Niti Vahan is a camera-driven Ackermann vehicle in CoppeliaSim:
@@ -12,7 +12,7 @@ Each folder has its own README with the task's files and how to run it.
 
 ## Demo
 
-[![A full Task 3 lap in the Hard arena (click to play)](assets/task3-hard-lap-poster.jpg)](assets/task3-hard-lap.mp4)
+https://github.com/user-attachments/assets/ba958484-b26f-47ec-b5e7-d2df38030a55
 
 **A full Task 3 lap in `Task_3_Hard.ttt`** (1 min 27 s, no sound). Click the
 image to play it. The window at the top left is the vehicle's own camera,
