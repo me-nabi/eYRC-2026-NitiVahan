@@ -10,6 +10,19 @@ Each folder has its own README with the task's files and how to run it.
 
 ---
 
+## Demo
+
+[![A full Task 3 lap in the Hard arena (click to play)](assets/task3-hard-lap-poster.jpg)](assets/task3-hard-lap.mp4)
+
+**A full Task 3 lap in `Task_3_Hard.ttt`** (1 min 27 s, no sound). Click the
+image to play it. The window at the top left is the vehicle's own camera,
+with its live sign, obstacle and ArUco detections and the simulation time,
+speed and steering angle. The vehicle halts at the Hospital pickup point,
+slows down in the Speed 40 zone, changes lane round the obstacles, and
+finishes parked in the bay.
+
+---
+
 ## Repository layout
 
 ```text
@@ -17,6 +30,8 @@ Each folder has its own README with the task's files and how to run it.
 ├── README.md               You are here: overview, setup, workflow
 ├── requirements.txt        Python packages the code imports
 ├── .gitignore
+│
+├── assets/                 Media for this README (demo video and its poster)
 │
 ├── tests/                  Offline checks, run on a laptop without CoppeliaSim
 │   └── task3/
@@ -45,7 +60,7 @@ break both. Team-only material goes in `tests/` instead.
 | Scenes (`*.ttt`), evaluation tools, clips, public images, reference images | e-Yantra | Never edited |
 | Boilerplate `.py` files in `task1a`–`task2c` | e-Yantra, with our code inside | We write only inside the `ADD YOUR IMPLEMENTATION HERE` block |
 | `task3/task3.py` | Team 4328 | Written from scratch, one self-contained file |
-| `README.md`, `tests/`, `requirements.txt`, `.gitignore`, `task3/README.md` | Team 4328 | Never submitted |
+| `README.md`, `assets/`, `tests/`, `requirements.txt`, `.gitignore`, `task3/README.md` | Team 4328 | Never submitted |
 
 ---
 
