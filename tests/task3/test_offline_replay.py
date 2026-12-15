@@ -16,7 +16,7 @@ This checks plumbing, not driving: the clips do not react to the steering.
 Usage (from the repository root):
     python tests/task3/test_offline_replay.py
 
-Exit code 0 when every check passes, 1 otherwise. Dev-only; never submitted.
+Exit code 0 when every check passes, 1 otherwise.
 '''
 import glob
 import importlib.util

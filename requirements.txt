@@ -1,10 +1,7 @@
-# Python packages used by the solutions in this repository.
+# Python packages the code in this repository imports (Python 3.10).
 #
-# The environment e-Yantra grades against is the NV_<Team-ID> conda
-# environment set up in Task 0; this file documents what the code imports,
-# for anyone rebuilding an environment by hand:
-#
-#   conda activate NV_4328
+#   conda create -n niti-vahan python=3.10
+#   conda activate niti-vahan
 #   pip install -r requirements.txt
 #
 # Everything else imported (sys, time, os, argparse, ...) is standard library.

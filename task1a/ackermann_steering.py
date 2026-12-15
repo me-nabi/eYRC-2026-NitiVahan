@@ -19,7 +19,6 @@
 *****************************************************************************************
 '''
 
-# Team ID:          4328
 # Author List:      Nabi
 # Filename:         ackermann_steering.py
 # Functions:        ackermann_wheel_angles

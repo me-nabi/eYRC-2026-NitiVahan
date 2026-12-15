@@ -19,7 +19,6 @@
 *****************************************************************************************
 '''
 
-# Team ID:          4328
 # Author List:      Nabi
 # Filename:         lane_detection.py
 # Functions:        detect_lane, find_lane_markings

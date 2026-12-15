@@ -19,7 +19,6 @@
 *****************************************************************************************
 '''
 
-# Team ID:          4328
 # Author List:      Nabi
 # Filename:         path_tracking.py
 # Functions:        ackermann_wheel_angles, compute_steering

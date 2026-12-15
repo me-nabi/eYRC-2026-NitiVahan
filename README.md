@@ -1,12 +1,22 @@
-# Niti Vahan — eYRC 2026-27 ·
+# Niti Vahan — Self-Driving in Simulation
 
-Solutions for the **Niti Vahan** theme of the e-Yantra Robotics Competition
-2026-27. Niti Vahan is a camera-driven Ackermann vehicle in CoppeliaSim:
-it follows lanes, reads traffic signs, avoids obstacles and parks itself
-using an ArUco marker.
+A personal learning project. I wanted to see what it takes to make a small
+car drive itself from a single camera, so I worked through the **Niti Vahan**
+theme of the e-Yantra Robotics Competition (eYRC) 2026-27 on my own, from the
+first geometry exercise up to a full autonomous lap in CoppeliaSim.
 
-Every task lives in its own folder, exactly where e-Yantra's releases put it.
-Each folder has its own README with the task's files and how to run it.
+The project covers the **simulation stage only**. There is no physical robot
+here: everything runs in CoppeliaSim, and the vehicle sees the world only
+through its own camera.
+
+What the car learns to do, task by task:
+
+- steer with proper **Ackermann geometry**
+- **detect lanes** and hold the centre of its lane
+- **read traffic signs** (Hospital, School, Speed 40, Parking) and spot obstacles
+- **park itself** in a bay using an ArUco marker
+- put it all together in **one lap**: stop at a pickup point, slow down in a
+  speed zone, change lane round obstacles, and park
 
 ---
 
@@ -14,12 +24,40 @@ Each folder has its own README with the task's files and how to run it.
 
 https://github.com/user-attachments/assets/ba958484-b26f-47ec-b5e7-d2df38030a55
 
-**A full Task 3 lap in `Task_3_Hard.ttt`** (1 min 27 s, no sound). Click the
-image to play it. The window at the top left is the vehicle's own camera,
-with its live sign, obstacle and ArUco detections and the simulation time,
-speed and steering angle. The vehicle halts at the Hospital pickup point,
-slows down in the Speed 40 zone, changes lane round the obstacles, and
-finishes parked in the bay.
+**A full lap of the hardest arena** (1 min 27 s, no sound). The window at the
+top left is the car's own camera, with its live sign, obstacle and ArUco
+detections, and the simulation time, speed and steering angle. The car halts
+at the Hospital pickup point, slows down in the Speed 40 zone, changes lane
+round the obstacles, and finishes parked in the bay.
+
+The demo was recorded with an earlier version of the Task 3 code. The current
+`task3/task3.py` is being rebuilt step by step (see [Progress](#progress)).
+
+---
+
+## What I learned along the way
+
+| Topic | Where |
+|---|---|
+| Ackermann steering: turning one steering angle into two wheel angles | [task1a](task1a/) |
+| Path tracking with a feedback controller | [task1b](task1b/) |
+| Lane detection with OpenCV: colour masks, a bird's-eye (inverse perspective) view, line fitting | [task1c](task1c/), [task2a](task2a/) |
+| Stanley steering control in metric units | [task2a](task2a/) |
+| Recognising signs by shape, colour and template matching; finding obstacles | [task2b](task2b/) |
+| Pose from an ArUco marker, and planning a parking manoeuvre | [task2c](task2c/) |
+| Joining everything into one state machine that drives a full lap | [task3](task3/) |
+
+## Progress
+
+| Task | What it does | Code | Status |
+|---|---|---|---|
+| [1A](task1a/) | Ackermann wheel angles from one steering angle | `ackermann_steering.py` | Done |
+| [1B](task1b/) | Follow a recorded path | `path_tracking.py` | Done |
+| [1C](task1c/) | Lane detection on recorded camera clips | `lane_detection.py` | Done |
+| [2A](task2a/) | Lane following in the arena | `task2a.py` | Done |
+| [2B](task2b/) | Sign and obstacle detection on still images | `sign_obstacle_detection.py` | Done |
+| [2C](task2c/) | Parking in a bay from an ArUco marker | `task2c.py` | Done |
+| [3](task3/) | The full lap | `task3.py` | Rebuilding: lane following with speed limits is in; the pickup halt, Speed 40 zone, parking and lane changes are next |
 
 ---
 
@@ -27,82 +65,63 @@ finishes parked in the bay.
 
 ```text
 .
-├── README.md               You are here: overview, setup, workflow
+├── README.md               This file
 ├── requirements.txt        Python packages the code imports
 ├── .gitignore
-│
-├── assets/                 Media for this README (demo video and its poster)
-│
-├── tests/                  Offline checks, run on a laptop without CoppeliaSim
+├── assets/                 Demo video and a still from it
+├── tests/                  Offline checks that run without CoppeliaSim
 │   └── task3/
 │       └── test_offline_replay.py
 │
 ├── task1a/                 Ackermann steering geometry
 ├── task1b/                 Path tracking in CoppeliaSim
 ├── task1c/                 Lane detection on recorded camera clips
-├── task2a/                 Lane following in the arena (BEV detector + Stanley)
-├── task2b/                 Traffic sign and obstacle detection on still images
-├── task2c/                 Parking in a bay with an ArUco marker
-└── task3/                  Full lap: pickup halt, speed zone, lane change, parking
+├── task2a/                 Lane following (bird's-eye-view detector + Stanley)
+├── task2b/                 Traffic sign and obstacle detection
+├── task2c/                 Parking with an ArUco marker
+└── task3/                  The full lap
 ```
 
-### Why the task folders sit at the top level
+The task folders follow the layout of e-Yantra's theme repository, so each
+task's own README and run commands work as written.
 
-They mirror e-Yantra's own repository. Official updates are merged in from
-upstream, and every instruction sheet runs commands such as
-`cd ~/eYRC_26-27_Niti-Vahan/task3`. Moving or renaming these folders would
-break both. Team-only material goes in `tests/` instead.
+### What I wrote and what came with the theme
 
-### What is ours and what is e-Yantra's
-
-| Kind of file | Owner | Rule |
+| Files | From | Notes |
 |---|---|---|
-| Scenes (`*.ttt`), evaluation tools, clips, public images, reference images | e-Yantra | Never edited |
-| Boilerplate `.py` files in `task1a`–`task2c` | e-Yantra, with our code inside | We write only inside the `ADD YOUR IMPLEMENTATION HERE` block |
-| `task3/task3.py` | Team 4328 | Written from scratch, one self-contained file |
-| `README.md`, `assets/`, `tests/`, `requirements.txt`, `.gitignore`, `task3/README.md` | Team 4328 | Never submitted |
-
----
-
-## Task overview
-
-| Task | Topic | Our code | Needs CoppeliaSim |
-|---|---|---|---|
-| [1A](task1a/) | Ackermann wheel angles from one steering angle | `ackermann_steering.py` | No |
-| [1B](task1b/) | Following a recorded path | `path_tracking.py` | Yes |
-| [1C](task1c/) | Lane detection on video clips | `lane_detection.py` | No |
-| [2A](task2a/) | Lane following: bird's-eye-view detector + Stanley control | `task2a.py` | Yes |
-| [2B](task2b/) | Sign and obstacle detection in still images | `sign_obstacle_detection.py` | No |
-| [2C](task2c/) | Parking from ArUco pose | `task2c.py` | Yes |
-| [3](task3/) | The full lap, built from 2A + 2B + 2C | `task3.py` | Yes |
+| Scenes (`*.ttt`), evaluation tools, clips, sample images, reference images | e-Yantra | Used as provided |
+| Template `.py` files in `task1a`–`task2c` | e-Yantra template, my code inside | My code is in the `ADD YOUR IMPLEMENTATION HERE` block of each file |
+| `task3/task3.py` | Me | Written from scratch as one self-contained file |
+| `README.md`, `task3/README.md`, `tests/`, `requirements.txt`, `.gitignore` | Me | |
 
 ---
 
 ## Setup
 
-1. **Python environment** — the conda environment from Task 0:
+1. **Python 3.10** with the packages in `requirements.txt`, for example:
 
    ```sh
-   conda activate NV_4328
-   pip install -r requirements.txt      # only if something is missing
+   conda create -n niti-vahan python=3.10
+   conda activate niti-vahan
+   pip install -r requirements.txt
    python -c "import cv2, numpy, coppeliasim_zmqremoteapi_client; print(cv2.__version__)"
    ```
 
    OpenCV must be 4.7 or newer for the ArUco detector used in 2C and 3.
 
-2. **CoppeliaSim** — the version e-Yantra specifies. Run **one instance
-   only**: a second one silently takes another remote-API port and scripts
-   connect to the wrong simulator.
+2. **CoppeliaSim** (EDU). Run **one instance only**: a second one quietly
+   takes another remote-API port, and the scripts connect to the wrong
+   simulator.
 
 ## Running a task
 
-Each task's README has the exact steps. The pattern for the simulator tasks
-is the same:
+Each task's README has the exact steps. The simulator tasks all work the
+same way:
 
 ```sh
 # 1. Launch CoppeliaSim and open the task's .ttt scene (File → Open scene…)
-# 2. Run the script; it waits for the simulation
-conda activate NV_4328
+# 2. Start the script; it waits for the simulation
+conda activate niti-vahan
 cd task3
 python task3.py
 # 3. Press ▶ Play in CoppeliaSim. ⏹ Stop ends the run and the script exits.
@@ -110,38 +129,24 @@ python task3.py
 
 ## Offline tests
 
-`tests/` holds checks that run without CoppeliaSim, using a fake simulator
-fed with the recorded Task 1C camera clips:
+`tests/` holds checks that run without CoppeliaSim. A fake simulator replays
+the recorded Task 1C camera clips through the real Task 3 control loop:
 
 ```sh
 python tests/task3/test_offline_replay.py
 ```
 
-They check the plumbing (speed limits, exit on stop, no crashes on real
-camera frames). They do **not** replace a run in the simulator.
+They check the plumbing (speed limits, clean exit when the simulation stops,
+no crashes on real camera frames). They don't replace a run in the
+simulator.
 
 ---
 
-## Git workflow
+## Branches
 
 | Branch | Purpose |
 |---|---|
-| `main` | Finished, reviewed work for every completed task |
+| `main` | Finished work for every completed task |
 | `task1`, `Task2`, `Task3` | One working branch per task, merged into `main` by pull request |
 
-- e-Yantra's releases (new scenes, tools, boilerplates) arrive by merging
-  `upstream/main` into the task branch.
-- A task branch can show e-Yantra's empty boilerplates for earlier tasks if it
-  was cut from `main` before those tasks were merged. That is harmless: a
-  merge back into `main` only carries what the branch changed. Merge `main`
-  into the task branch to see the finished earlier tasks there too.
-- Commit messages follow `feat:` / `fix:` / `docs:` / `chore:`.
-
-## Submission hygiene
-
-- Submit only what each task's instructions ask for. For Task 3 that is
-  `task3.py` alone.
-- `task3/reference_images/` is a practice copy of the 2B reference crops. It
-  is git-ignored and must not go into the zip.
-- Before zipping: no `cv2.imshow()`, plots or `input()`, and no testing
-  switches left on (see `task3/README.md`).
+Commit messages follow `feat:` / `fix:` / `docs:` / `chore:`.

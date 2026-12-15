@@ -15,7 +15,6 @@
 *****************************************************************************************
 '''
 
-# Team ID:          4328
 # Author List:      Nabi
 # Filename:         task3.py
 # Functions:        detect_lane, compute_control, ackermann_wheel_angles,
@@ -63,7 +62,7 @@ MOTOR_RIGHT   = '/motorRight'
 SPEED_LIMIT      = 3.0              # everywhere on the arena
 ZONE_SPEED_LIMIT = 1.2              # between the two Speed 40 signs
 
-# Practice only - MUST be False in the submitted file. True drives the whole
+# Testing only - keep False for a real lap. True drives the whole
 # lap at the Speed 40 limit, to tune the steering at 1.2 rad/s before the
 # Speed 40 signs are wired in.
 TEST_ZONE_SPEED_EVERYWHERE = False

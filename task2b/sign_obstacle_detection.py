@@ -19,7 +19,6 @@
 *****************************************************************************************
 '''
 
-# Team ID:          4328
 # Author List:      Nabi
 # Filename:         sign_obstacle_detection.py
 # Functions:        detect_signs, detect_obstacle, isolate_colour, solidity,

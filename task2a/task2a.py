@@ -19,7 +19,6 @@
 *****************************************************************************************
 '''
 
-# Team ID:          4328
 # Author List:      Nabi
 # Filename:         task2a.py
 # Functions:        detect_lane, compute_control, ackermann_wheel_angles,

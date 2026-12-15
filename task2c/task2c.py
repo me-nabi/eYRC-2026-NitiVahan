@@ -19,7 +19,6 @@
 *****************************************************************************************
 '''
 
-# Team ID:          4328
 # Author List:      Nabi
 # Filename:         task2c.py
 # Functions:        parking_manoeuvre, reset_state, travel_per_frame,
