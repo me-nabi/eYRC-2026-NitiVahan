@@ -1,5 +1,7 @@
 # Niti Vahan — Self-Driving in Simulation
 
+**eYRC 2026-27 · e-Yantra, IIT Bombay**
+
 A personal learning project. I wanted to see what it takes to make a small
 car drive itself from a single camera, so I worked through the **Niti Vahan**
 theme of the e-Yantra Robotics Competition (eYRC) 2026-27 on my own, from the
@@ -24,7 +26,7 @@ What the car learns to do, task by task:
 
 https://github.com/user-attachments/assets/ba958484-b26f-47ec-b5e7-d2df38030a55
 
-**A full lap of the hardest arena** (1 min 27 s, no sound). The window at the
+**A full lap of the hardest arena** (1 min 27 s). The window at the
 top left is the car's own camera, with its live sign, obstacle and ArUco
 detections, and the simulation time, speed and steering angle. The car halts
 at the Hospital pickup point, slows down in the Speed 40 zone, changes lane
